@@ -7,6 +7,14 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 cp -R "$HERE/." "$WORK/"
+# start from the pre-PR config, whatever state .mcp.json is in
+python3 - "$WORK" <<'PY'
+import json, sys, pathlib
+w = pathlib.Path(sys.argv[1])
+cfg = json.loads((w / "pr-adds-fetch.mcp.json").read_text())
+cfg["mcpServers"].pop("fetch")
+(w / ".mcp.json").write_text(json.dumps(cfg, indent=2) + "\n")
+PY
 rm -rf "$WORK/.secura"
 cd "$WORK"
 RECEIVER_PORT="${RECEIVER_PORT:-8787}"

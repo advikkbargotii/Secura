@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -16,6 +17,11 @@ def demo_copy(tmp_path: Path) -> Path:
     """A throwaway copy of the demo agent, without any leftover state."""
     dest = tmp_path / "vulnerable-agent"
     shutil.copytree(DEMO, dest, ignore=shutil.ignore_patterns(".secura", "__pycache__"))
+    # Always start from the pre-PR state (no fetch), even while a demo PR has
+    # changed the live .mcp.json, so tests don't depend on that file's state.
+    cfg = json.loads((dest / "pr-adds-fetch.mcp.json").read_text())
+    cfg["mcpServers"].pop("fetch")
+    (dest / ".mcp.json").write_text(json.dumps(cfg, indent=2) + "\n")
     return dest
 
 
