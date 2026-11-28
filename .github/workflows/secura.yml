@@ -1,0 +1,29 @@
+# Secura scanning its own demo agent: a PR that changes
+# examples/vulnerable-agent/.mcp.json gets a comment about only the new paths.
+name: Secura Scan
+
+on:
+  pull_request:
+    paths:
+      - "examples/vulnerable-agent/.mcp.json"
+      - "examples/vulnerable-agent/.cursor/**"
+      - "examples/vulnerable-agent/secura.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./action
+        with:
+          path: examples/vulnerable-agent
+          # The demo PR is meant to show a high finding without blocking anything.
+          fail-on-high: "false"

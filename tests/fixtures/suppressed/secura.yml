@@ -1,0 +1,3 @@
+suppress:
+  - finding: b50b1c
+    reason: The token is scoped to one public repo, so there is nothing private to leak.

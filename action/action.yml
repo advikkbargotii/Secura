@@ -1,0 +1,108 @@
+name: Secura Scan
+description: Flag PRs that give an AI agent a path from untrusted input to sensitive data to the outside world.
+author: Advik Bargoti
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Folder holding the agent's MCP config (relative to the repo root).
+    default: "."
+  base:
+    description: Git ref to compare against. Defaults to the PR's base branch.
+    default: ""
+  comment:
+    description: Post or update one PR comment with new findings.
+    default: "true"
+  upload-sarif:
+    description: Upload SARIF to GitHub code scanning.
+    default: "true"
+  fail-on-high:
+    description: Fail the job when the PR adds a high finding.
+    default: "true"
+  github-token:
+    description: Token for posting the comment.
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: "0 = no new high findings, 1 = at least one, 2 = scan failed"
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install Secura
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}/.."
+
+    - name: Run Secura Scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        BASE_REF: ${{ github.base_ref }}
+        SCAN_PATH: ${{ inputs.path }}
+      run: |
+        base="$INPUT_BASE"
+        if [ -z "$base" ] && [ -n "$BASE_REF" ]; then
+          git fetch --quiet --depth=50 origin "$BASE_REF" || true
+          base="origin/$BASE_REF"
+        fi
+        args=()
+        [ -n "$base" ] && args+=(--base "$base")
+        set +e
+        secura scan "$SCAN_PATH" "${args[@]}" -f markdown -o "$RUNNER_TEMP/secura.md"
+        code=$?
+        if [ "$code" -ne 2 ]; then
+          secura scan "$SCAN_PATH" "${args[@]}" -f sarif -o "$RUNNER_TEMP/secura.sarif" > /dev/null
+        fi
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 2 ]; then echo "::error::Secura Scan failed (exit 2)"; fi
+
+    - name: Comment on PR
+      if: inputs.comment == 'true' && github.event_name == 'pull_request' && steps.scan.outputs.exit-code != '2'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+      run: |
+        body_file="$RUNNER_TEMP/secura.md"
+        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+             --jq '.[] | select(.body | startswith("<!-- secura-scan -->")) | .id' | head -n1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$body_file" > /dev/null
+          echo "Updated Secura comment $id"
+        elif grep -q "introduces \*\*" "$body_file"; then
+          gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$body_file" > /dev/null
+          echo "Posted Secura comment"
+        else
+          echo "No new findings and no earlier comment; not commenting."
+        fi
+
+    - name: Upload SARIF
+      if: inputs.upload-sarif == 'true' && steps.scan.outputs.exit-code != '2'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ runner.temp }}/secura.sarif
+        category: secura-${{ inputs.path }}
+      continue-on-error: true
+
+    - name: Set result
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+        FAIL_ON_HIGH: ${{ inputs.fail-on-high }}
+      run: |
+        if [ "$CODE" = "2" ]; then exit 2; fi
+        if [ "$CODE" = "1" ] && [ "$FAIL_ON_HIGH" = "true" ]; then
+          echo "::error::This PR adds a high-severity agent path. See the Secura comment."
+          exit 1
+        fi

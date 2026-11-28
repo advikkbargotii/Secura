@@ -1,0 +1,2 @@
+findings:
+  - { severity: high, agent: mcp, tools: [github, filesystem] }

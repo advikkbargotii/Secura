@@ -1,0 +1,149 @@
+# Secura label registry.
+#
+# Each entry matches MCP servers by package name (exact, or a shell-style glob)
+# and gives them capabilities. Anything that matches nothing is labeled
+# `unknown`, which is never treated as safe.
+#
+# Capabilities:
+#   reads_untrusted  takes in content outsiders can write (issues, web pages, email)
+#   reads_sensitive  reaches secrets, private files or private data
+#   sends_external   can send data outside the system
+#   executes_code    can run commands; counts as all three unless restricted
+#
+# `restrict` narrows capabilities when the config turns on a read-only mode.
+# `scope: positional` means the server's positional args are the folders it can read.
+#
+# Corrections welcome: open a PR, or override locally in secura.yml.
+
+servers:
+  - id: github
+    description: GitHub (issues, PRs, code)
+    match:
+      - "@modelcontextprotocol/server-github"
+      - "ghcr.io/github/github-mcp-server"
+      - "github-mcp-server"
+      - "https://api.githubcopilot.com/mcp*"
+    # Issue and PR text is written by outsiders. Writing comments, issues or
+    # gists is an outbound channel.
+    capabilities: [reads_untrusted, sends_external]
+    restrict:
+      - when:
+          args_any: ["--read-only"]
+          env: { GITHUB_READ_ONLY: ["1", "true", "TRUE", "True"] }
+        capabilities: [reads_untrusted]
+
+  - id: gitlab
+    description: GitLab
+    match: ["@modelcontextprotocol/server-gitlab"]
+    capabilities: [reads_untrusted, sends_external]
+
+  - id: filesystem
+    description: Local filesystem access
+    match: ["@modelcontextprotocol/server-filesystem", "mcp-server-filesystem"]
+    capabilities: [reads_sensitive]
+    scope: positional
+
+  - id: git
+    description: Local git repository
+    match: ["mcp-server-git", "@modelcontextprotocol/server-git"]
+    capabilities: [reads_sensitive]
+
+  - id: fetch
+    description: Fetch arbitrary URLs
+    match: ["mcp-server-fetch", "@modelcontextprotocol/server-fetch", "@kazuph/mcp-fetch", "fetcher-mcp"]
+    # Web pages are attacker-controlled, and a GET with data in the query string
+    # is an outbound channel.
+    capabilities: [reads_untrusted, sends_external]
+
+  - id: browser
+    description: Browser automation
+    match:
+      - "@modelcontextprotocol/server-puppeteer"
+      - "@playwright/mcp"
+      - "@executeautomation/playwright-mcp-server"
+      - "@browserbasehq/mcp*"
+    capabilities: [reads_untrusted, sends_external]
+
+  - id: web-search
+    description: Web search
+    match:
+      - "@modelcontextprotocol/server-brave-search"
+      - "tavily-mcp"
+      - "exa-mcp-server"
+      - "@mendable/firecrawl-mcp"
+      - "firecrawl-mcp"
+    capabilities: [reads_untrusted, sends_external]
+
+  - id: slack
+    description: Slack
+    match: ["@modelcontextprotocol/server-slack", "slack-mcp-server", "@zencoderai/slack-mcp-server"]
+    capabilities: [reads_untrusted, reads_sensitive, sends_external]
+
+  - id: gmail
+    description: Email
+    match: ["@gongrzhe/server-gmail-autoauth-mcp", "gmail-mcp", "mcp-gmail"]
+    capabilities: [reads_untrusted, reads_sensitive, sends_external]
+
+  - id: gdrive
+    description: Google Drive
+    match: ["@modelcontextprotocol/server-gdrive"]
+    capabilities: [reads_untrusted, reads_sensitive]
+
+  - id: notion
+    description: Notion
+    match: ["@notionhq/notion-mcp-server", "https://mcp.notion.com/*"]
+    capabilities: [reads_untrusted, reads_sensitive, sends_external]
+
+  - id: linear
+    description: Linear
+    match: ["https://mcp.linear.app/*", "linear-mcp-server"]
+    capabilities: [reads_untrusted, reads_sensitive, sends_external]
+
+  - id: sentry
+    description: Sentry
+    match: ["@sentry/mcp-server", "https://mcp.sentry.dev/*"]
+    capabilities: [reads_untrusted, reads_sensitive]
+
+  - id: postgres
+    description: PostgreSQL
+    match: ["@modelcontextprotocol/server-postgres", "postgres-mcp", "mcp-server-postgres"]
+    capabilities: [reads_sensitive]
+
+  - id: sqlite
+    description: SQLite
+    match: ["mcp-server-sqlite", "@modelcontextprotocol/server-sqlite"]
+    capabilities: [reads_sensitive]
+
+  - id: stripe
+    description: Stripe
+    match: ["@stripe/mcp", "https://mcp.stripe.com*"]
+    capabilities: [reads_sensitive, sends_external]
+
+  - id: aws
+    description: AWS
+    match: ["awslabs.*", "@aws/*"]
+    capabilities: [reads_sensitive]
+
+  - id: shell
+    description: Shell or command execution
+    match:
+      - "@wonderwhy-er/desktop-commander"
+      - "mcp-server-commands"
+      - "mcp-shell-server"
+      - "@modelcontextprotocol/server-everything"
+    capabilities: [executes_code]
+
+  - id: memory
+    description: Local knowledge-graph memory
+    match: ["@modelcontextprotocol/server-memory"]
+    capabilities: []
+
+  - id: sequential-thinking
+    description: Reasoning scratchpad
+    match: ["@modelcontextprotocol/server-sequential-thinking"]
+    capabilities: []
+
+  - id: time
+    description: Time and timezone conversion
+    match: ["mcp-server-time", "@modelcontextprotocol/server-time"]
+    capabilities: []

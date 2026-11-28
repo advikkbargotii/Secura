@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "github": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"] },
+    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] },
+    "fetch": { "command": "uvx", "args": ["mcp-server-fetch"] },
+    "internal-billing": { "command": "python", "args": ["-m", "billing_mcp"] }
+  }
+}

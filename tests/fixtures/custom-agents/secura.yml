@@ -1,0 +1,8 @@
+agents:
+  triage-bot:
+    servers: [github, filesystem]
+  billing-bot:
+    servers: [internal-billing, fetch]
+labels:
+  internal-billing:
+    capabilities: [reads_sensitive]

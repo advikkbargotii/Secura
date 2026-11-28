@@ -1,0 +1,2 @@
+findings:
+  - { severity: review, agent: mcp, tools: [github, filesystem, acme-notify] }

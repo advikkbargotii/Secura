@@ -1,0 +1,3 @@
+findings:
+  - { severity: high, agent: billing-bot, tools: [fetch, internal-billing] }
+  - { severity: high, agent: triage-bot, tools: [github, filesystem] }
